@@ -61,9 +61,16 @@ export async function apiFetch(url, options = {}) {
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options,
     });
-    const data = await res.json().catch(() => ({}));
+    const text = await res.text().catch(() => "");
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = {};
+    }
     if (!res.ok) {
-      const err = new Error(data.error || "Request failed");
+      const fallback = text && text.length < 200 ? text.trim() : `Request failed (HTTP ${res.status})`;
+      const err = new Error(data.error || fallback);
       err.status = res.status;
       throw err;
     }

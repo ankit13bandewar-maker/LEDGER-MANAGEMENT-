@@ -112,8 +112,25 @@ def close_db(_exc: BaseException | None) -> None:
         conn.close()
 
 
+_db_initialized = False
+_db_init_error: str | None = None
+
+
+def ensure_db_initialized() -> None:
+    """Lazily initialize the database once per process without crashing module import."""
+    global _db_initialized, _db_init_error
+    if _db_initialized:
+        return
+    try:
+        init_db()
+    except Exception as exc:
+        _db_init_error = f"{type(exc).__name__}: {exc}"
+        raise
+
+
 def init_db() -> None:
     """Initialize tables, safe migrations, default settings, and Admin user."""
+    global _db_initialized, _db_init_error
     db = _open_connection()
     try:
         if db.is_postgres:
@@ -473,6 +490,8 @@ def init_db() -> None:
             )
 
         db.commit()
+        _db_initialized = True
+        _db_init_error = None
     finally:
         db.close()
 
@@ -484,6 +503,11 @@ def init_db() -> None:
 @app.before_request
 def require_admin_auth():
     """Require Admin login for all data/action API endpoints."""
+    if request.path.startswith("/api/") and request.path != "/api/health":
+        try:
+            ensure_db_initialized()
+        except Exception as exc:
+            return jsonify({"error": f"Database initialization failed: {type(exc).__name__}: {exc}"}), 500
     public_api = {"/api/auth/login", "/api/auth/me", "/api/auth/recover-password", "/api/health"}
     if request.path.startswith("/api/") and request.path not in public_api:
         if not session.get("admin_user"):
@@ -494,7 +518,16 @@ def require_admin_auth():
 @app.route("/api/health", methods=["GET"])
 def api_health():
     """Health check endpoint for Vercel."""
-    return jsonify({"ok": True, "db": "postgres" if get_database_url() else "sqlite"})
+    db_mode = "postgres" if get_database_url() else "sqlite"
+    try:
+        ensure_db_initialized()
+        return jsonify({"ok": True, "db": db_mode})
+    except Exception as exc:
+        return jsonify({
+            "ok": False,
+            "db": db_mode,
+            "error": f"{type(exc).__name__}: {exc}",
+        }), 500
 
 
 @app.route("/api/auth/me", methods=["GET"])
@@ -2225,7 +2258,9 @@ def api_business_profile():
     })
 
 
-init_db()
+if not os.environ.get("VERCEL"):
+    init_db()
 
 if __name__ == "__main__":
+    init_db()
     app.run(host="127.0.0.1", port=5000, debug=True)
