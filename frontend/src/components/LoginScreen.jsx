@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Lock, KeyRound } from "lucide-react";
+import { Lock, KeyRound, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "../utils";
 import { Card, inputCls, labelCls, btnPrimary, btnSec } from "./UI";
 
 export default function LoginScreen({ t, onSuccess, notify }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [err, setErr] = useState("");
   const [recoverMode, setRecoverMode] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState("");
@@ -78,15 +79,25 @@ export default function LoginScreen({ t, onSuccess, notify }) {
             </div>
             <div>
               <label className={labelCls}>Password</label>
-              <input
-                type="password"
-                className={inputCls}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••"
-                autoComplete="current-password"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  className={`${inputCls} pr-10`}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••"
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#78716c] hover:text-[#1c1917] dark:hover:text-[#f5f2eb] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
             <button type="submit" disabled={loading} className={`${btnPrimary} w-full py-2.5`}>
               <Lock className="w-3.5 h-3.5" />
