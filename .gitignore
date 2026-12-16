@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local SQLite database & backups
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment & secrets
+.env
+.env.*
+
+# Frontend dependencies & build output
+frontend/node_modules/
+frontend/dist/
+
+# Vercel
+.vercel/
