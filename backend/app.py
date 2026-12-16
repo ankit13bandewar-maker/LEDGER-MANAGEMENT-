@@ -17,6 +17,13 @@ BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT_DIR / ".env")
+except ImportError:
+    pass
+
 STATUS_MULTIPLIER: dict[str, float] = {
     "present": 1.0,
     "half": 0.5,

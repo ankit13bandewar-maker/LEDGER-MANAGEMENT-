@@ -11,7 +11,7 @@ def anon_client(tmp_path: Path):
     os.environ.pop("DATABASE_URL", None)
 
     import importlib
-    import app as app_module
+    from backend import app as app_module
 
     importlib.reload(app_module)
     app_module.init_db()
