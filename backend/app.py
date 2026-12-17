@@ -44,7 +44,10 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
 
 def get_database_url() -> str:
     """Return PostgreSQL connection string if configured (e.g. Supabase on Vercel)."""
-    return os.environ.get("DATABASE_URL", "").strip()
+    val = os.environ.get("DATABASE_URL", "").strip()
+    if val.startswith("DATABASE_URL="):
+        val = val[len("DATABASE_URL="):].strip()
+    return val.strip('"').strip("'")
 
 
 def get_sqlite_path() -> Path:
@@ -86,7 +89,7 @@ def _open_connection() -> DBConn:
         import psycopg
         from psycopg.rows import dict_row
 
-        conn = psycopg.connect(db_url, row_factory=dict_row)
+        conn = psycopg.connect(db_url, row_factory=dict_row, prepare_threshold=None)
         return DBConn(conn, is_postgres=True)
 
     db_path = get_sqlite_path()

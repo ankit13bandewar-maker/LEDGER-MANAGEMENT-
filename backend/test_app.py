@@ -8,7 +8,7 @@ import pytest
 def anon_client(tmp_path: Path):
     db_file = tmp_path / "test_labour.db"
     os.environ["LABOUR_DB_PATH"] = str(db_file)
-    os.environ.pop("DATABASE_URL", None)
+    os.environ["DATABASE_URL"] = ""
 
     import importlib
     from backend import app as app_module
