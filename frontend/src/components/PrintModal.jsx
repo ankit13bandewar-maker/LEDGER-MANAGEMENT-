@@ -72,7 +72,7 @@ export default function PrintModal({ job, business, onClose }) {
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-stone-300 bg-stone-50">
-                    <th className="py-2 text-left">Date/Time</th><th className="py-2 text-right">Full</th><th className="py-2 text-right">Empty</th><th className="py-2 text-right">Net Qtl</th><th className="py-2 text-right">Rate</th><th className="py-2 text-right">Amount</th>
+                    <th className="py-2 text-left">Date/Time</th><th className="py-2 text-right">Full</th><th className="py-2 text-right">Empty</th><th className="py-2 text-right">Cut</th><th className="py-2 text-right">Net Qtl</th><th className="py-2 text-right">Rate</th><th className="py-2 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200">
@@ -81,6 +81,7 @@ export default function PrintModal({ job, business, onClose }) {
                       <td className="py-1.5">{t.entry_datetime.replace("T", " ")}</td>
                       <td className="py-1.5 text-right">{t.gross_weight}</td>
                       <td className="py-1.5 text-right">{t.tare_weight}</td>
+                      <td className="py-1.5 text-right text-stone-600">-{Number(t.cut_1pct || 0).toFixed(3)}</td>
                       <td className="py-1.5 text-right font-semibold">{t.net_weight}</td>
                       <td className="py-1.5 text-right">{money(t.rate)}</td>
                       <td className="py-1.5 text-right font-semibold">{money(t.total_amount)}</td>

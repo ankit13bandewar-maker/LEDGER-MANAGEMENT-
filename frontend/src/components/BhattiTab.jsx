@@ -42,14 +42,8 @@ export default function BhattiTab({ t, notify, confirmAction, onPrint, onUnautho
   const todayIso = new Date().toISOString().slice(0, 10);
   const [gDate, setGDate] = useState(todayIso);
   const [gQuality, setGQuality] = useState("Desi");
-  const [b5, setB5] = useState("");
-  const [b10, setB10] = useState("");
   const [b12, setB12] = useState("");
-  const [b20, setB20] = useState("");
-  const [s5, setS5] = useState("");
-  const [s10, setS10] = useState("");
   const [s12, setS12] = useState("");
-  const [s20, setS20] = useState("");
   const [gLooseSold, setGLooseSold] = useState("");
   const [gRate, setGRate] = useState("");
   const [gNote, setGNote] = useState("");
@@ -180,20 +174,14 @@ export default function BhattiTab({ t, notify, confirmAction, onPrint, onUnautho
         body: JSON.stringify({
           prod_date: gDate,
           quality: gQuality,
-          bheli_5kg: Number(b5 || 0),
-          bheli_10kg: Number(b10 || 0),
           bheli_12kg: Number(b12 || 0),
-          bheli_20kg: Number(b20 || 0),
-          sold_5kg: Number(s5 || 0),
-          sold_10kg: Number(s10 || 0),
           sold_12kg: Number(s12 || 0),
-          sold_20kg: Number(s20 || 0),
           gud_sold_qtl: Number(gLooseSold || 0),
           sale_rate: Number(gRate || 0),
           note: gNote.trim(),
         }),
       });
-      setB5(""); setB10(""); setB12(""); setB20(""); setS5(""); setS10(""); setS12(""); setS20(""); setGLooseSold(""); setGNote("");
+      setB12(""); setS12(""); setGLooseSold(""); setGNote("");
       setGudModal(false);
       notify("Jaggery entry saved");
       await load();
@@ -262,11 +250,7 @@ export default function BhattiTab({ t, notify, confirmAction, onPrint, onUnautho
     }
   }
 
-  const madeKg =
-    (parseInt(b5 || "0", 10) || 0) * 5 +
-    (parseInt(b10 || "0", 10) || 0) * 10 +
-    (parseInt(b12 || "0", 10) || 0) * 12 +
-    (parseInt(b20 || "0", 10) || 0) * 20;
+  const madeKg = (parseInt(b12 || "0", 10) || 0) * 12;
 
   return (
     <div className="space-y-4">
@@ -475,30 +459,27 @@ export default function BhattiTab({ t, notify, confirmAction, onPrint, onUnautho
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricCard label={L.totalMade} value={`${ps.total_gud_produced_qtl} Qtl`} sub={`Recovery: ${ps.overall_recovery_pct}%`} />
-          <MetricCard label={L.godownStock} value={`${ps.gud_stock_qtl} Qtl`} sub={`5kg:${ps.stock_bheli_5kg} • 10kg:${ps.stock_bheli_10kg} • 12kg:${ps.stock_bheli_12kg ?? 0} • 20kg:${ps.stock_bheli_20kg}`} />
+          <MetricCard label={L.godownStock} value={`${ps.gud_stock_qtl} Qtl`} sub={`12kg: ${ps.stock_bheli_12kg ?? 0} pcs`} />
           <MetricCard label={L.gudSales} value={money(ps.total_gud_sales)} sub={`Sold: ${ps.total_gud_sold_qtl} Qtl`} />
-          <MetricCard label={L.todayBhelis} value={`${ps.today_bheli_5kg + ps.today_bheli_10kg + (ps.today_bheli_12kg ?? 0) + ps.today_bheli_20kg} pcs`} sub={`5kg:${ps.today_bheli_5kg} • 10kg:${ps.today_bheli_10kg} • 12kg:${ps.today_bheli_12kg ?? 0} • 20kg:${ps.today_bheli_20kg}`} />
+          <MetricCard label={L.todayBhelis} value={`${ps.today_bheli_12kg ?? 0} pcs`} sub={`12kg: ${ps.today_bheli_12kg ?? 0} × 12 kg`} />
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left tabular-nums">
             <thead>
               <tr className="border-b border-[#e6e0d4] dark:border-[#2e2923] text-[#78716c]">
-                <th className="py-2">Date</th><th>Quality</th><th>5 kg</th><th>10 kg</th><th>12 kg</th><th>20 kg</th><th>Total Made</th><th>Sold</th><th>Sales</th><th></th>
+                <th className="py-2">Date</th><th>Quality</th><th>12 kg Bheli</th><th>Total Made</th><th>Sold</th><th>Sales</th><th></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e6e0d4] dark:divide-[#2e2923]">
               {!state.production.length ? (
-                <tr><td colSpan="10" className="py-6 text-center text-[#78716c]">No Gud entries yet.</td></tr>
+                <tr><td colSpan="7" className="py-6 text-center text-[#78716c]">No Gud entries yet.</td></tr>
               ) : (
                 state.production.map((p) => (
                   <tr key={p.id}>
                     <td className="py-2">{p.prod_date}</td>
                     <td className="py-2"><span className="px-1.5 py-0.5 rounded bg-[#f0ece3] dark:bg-[#29241e] font-semibold">{p.quality}</span></td>
-                    <td className="py-2">{p.bheli_5kg} ({p.bheli_5kg * 5}kg)</td>
-                    <td className="py-2">{p.bheli_10kg} ({p.bheli_10kg * 10}kg)</td>
                     <td className="py-2">{p.bheli_12kg ?? 0} ({(p.bheli_12kg ?? 0) * 12}kg)</td>
-                    <td className="py-2">{p.bheli_20kg} ({p.bheli_20kg * 20}kg)</td>
                     <td className="py-2 font-bold">{p.total_kg} kg</td>
                     <td className="py-2">{p.gud_sold_qtl} Qtl</td>
                     <td className="py-2 font-bold">{money(p.total_sale_amount)}</td>
@@ -533,17 +514,9 @@ export default function BhattiTab({ t, notify, confirmAction, onPrint, onUnautho
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div><label className={labelCls}>Made: 5 kg</label><input type="number" min="0" className={inputCls} value={b5} onChange={(e) => setB5(e.target.value)} placeholder="0" /></div>
-            <div><label className={labelCls}>Made: 10 kg</label><input type="number" min="0" className={inputCls} value={b10} onChange={(e) => setB10(e.target.value)} placeholder="0" /></div>
-            <div><label className={labelCls}>Made: 12 kg</label><input type="number" min="0" className={inputCls} value={b12} onChange={(e) => setB12(e.target.value)} placeholder="0" /></div>
-            <div><label className={labelCls}>Made: 20 kg</label><input type="number" min="0" className={inputCls} value={b20} onChange={(e) => setB20(e.target.value)} placeholder="0" /></div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div><label className={labelCls}>Sold: 5 kg</label><input type="number" min="0" className={inputCls} value={s5} onChange={(e) => setS5(e.target.value)} placeholder="0" /></div>
-            <div><label className={labelCls}>Sold: 10 kg</label><input type="number" min="0" className={inputCls} value={s10} onChange={(e) => setS10(e.target.value)} placeholder="0" /></div>
-            <div><label className={labelCls}>Sold: 12 kg</label><input type="number" min="0" className={inputCls} value={s12} onChange={(e) => setS12(e.target.value)} placeholder="0" /></div>
-            <div><label className={labelCls}>Sold: 20 kg</label><input type="number" min="0" className={inputCls} value={s20} onChange={(e) => setS20(e.target.value)} placeholder="0" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={labelCls}>Made: 12 kg Bheli</label><input type="number" min="0" className={inputCls} value={b12} onChange={(e) => setB12(e.target.value)} placeholder="0" /></div>
+            <div><label className={labelCls}>Sold: 12 kg Bheli</label><input type="number" min="0" className={inputCls} value={s12} onChange={(e) => setS12(e.target.value)} placeholder="0" /></div>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div><label className={labelCls}>Loose Sold (Qtl)</label><input type="number" min="0" step="0.01" className={inputCls} value={gLooseSold} onChange={(e) => setGLooseSold(e.target.value)} placeholder="0" /></div>
