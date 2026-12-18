@@ -54,7 +54,7 @@ export default function PrintModal({ job, business, onClose }) {
                   <tr><td className="py-2 text-stone-600">भरा वजन / Full Weight</td><td className="py-2 text-right">{Number(job.trolley.gross_weight).toFixed(2)} Qtl</td></tr>
                   <tr><td className="py-2 text-stone-600">खाली वजन / Empty Weight</td><td className="py-2 text-right">{Number(job.trolley.tare_weight).toFixed(2)} Qtl</td></tr>
                   <tr><td className="py-2 text-stone-600">अंतर / Difference</td><td className="py-2 text-right">{Number(job.trolley.diff_weight).toFixed(2)} Qtl</td></tr>
-                  <tr><td className="py-2 text-stone-600">1% कटौती / 1% Cut</td><td className="py-2 text-right">-{Number(job.trolley.cut_1pct).toFixed(3)} Qtl</td></tr>
+                  <tr><td className="py-2 text-stone-600">कटौती / Deduction</td><td className="py-2 text-right">-{Number(job.trolley.cut_1pct).toFixed(3)} Qtl</td></tr>
                   <tr><td className="py-2 text-stone-600 font-bold">अंतिम वजन / Net Weight</td><td className="py-2 text-right font-bold">{Number(job.trolley.net_weight).toFixed(3)} Qtl</td></tr>
                   <tr><td className="py-2 text-stone-600">रेट / Rate</td><td className="py-2 text-right">{money(job.trolley.rate)} / Qtl</td></tr>
                   <tr className="bg-stone-100"><td className="py-2.5 px-2 font-extrabold text-base">कुल राशि / Total Payable</td><td className="py-2.5 px-2 text-right font-extrabold text-base">{money(job.trolley.total_amount)}</td></tr>
@@ -88,7 +88,15 @@ export default function PrintModal({ job, business, onClose }) {
                   ))}
                 </tbody>
               </table>
-              <div className="mt-4 pt-3 border-t border-stone-300 flex justify-between font-bold text-sm">
+              <div className="mt-4 pt-3 border-t border-stone-300 flex flex-wrap justify-between gap-2 font-bold text-sm">
+                <span>
+                  Total Net Qtl:{" "}
+                  {job.farmer.trolleys
+                    .filter((t) => t.status === "completed")
+                    .reduce((sum, t) => sum + Number(t.net_weight || 0), 0)
+                    .toFixed(3)}{" "}
+                  Qtl
+                </span>
                 <span>Payable: {money(job.farmer.total_payable)}</span>
                 <span>Paid: {money(job.farmer.total_paid)}</span>
                 <span>Balance: {money(job.farmer.balance)}</span>

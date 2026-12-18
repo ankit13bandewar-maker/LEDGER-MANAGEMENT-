@@ -227,11 +227,13 @@ def init_db() -> None:
                     quality TEXT NOT NULL DEFAULT 'Desi',
                     bheli_5kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_5kg >= 0),
                     bheli_10kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_10kg >= 0),
+                    bheli_12kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_12kg >= 0),
                     bheli_20kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_20kg >= 0),
                     total_kg DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (total_kg >= 0),
                     gud_produced_qtl DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (gud_produced_qtl >= 0),
                     sold_5kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_5kg >= 0),
                     sold_10kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_10kg >= 0),
+                    sold_12kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_12kg >= 0),
                     sold_20kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_20kg >= 0),
                     gud_sold_qtl DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (gud_sold_qtl >= 0),
                     sale_rate DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (sale_rate >= 0),
@@ -300,6 +302,10 @@ def init_db() -> None:
             ]
             for stmt in ddl_statements:
                 db.execute(stmt)
+            for col_name in ("bheli_12kg", "sold_12kg"):
+                db.execute(
+                    f"ALTER TABLE gud_production ADD COLUMN IF NOT EXISTS {col_name} INTEGER NOT NULL DEFAULT 0"
+                )
         else:
             db.raw.executescript(
                 """
@@ -383,11 +389,13 @@ def init_db() -> None:
                     quality TEXT NOT NULL DEFAULT 'Desi',
                     bheli_5kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_5kg >= 0),
                     bheli_10kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_10kg >= 0),
+                    bheli_12kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_12kg >= 0),
                     bheli_20kg INTEGER NOT NULL DEFAULT 0 CHECK (bheli_20kg >= 0),
                     total_kg REAL NOT NULL DEFAULT 0 CHECK (total_kg >= 0),
                     gud_produced_qtl REAL NOT NULL DEFAULT 0 CHECK (gud_produced_qtl >= 0),
                     sold_5kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_5kg >= 0),
                     sold_10kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_10kg >= 0),
+                    sold_12kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_12kg >= 0),
                     sold_20kg INTEGER NOT NULL DEFAULT 0 CHECK (sold_20kg >= 0),
                     gud_sold_qtl REAL NOT NULL DEFAULT 0 CHECK (gud_sold_qtl >= 0),
                     sale_rate REAL NOT NULL DEFAULT 0 CHECK (sale_rate >= 0),
@@ -458,10 +466,12 @@ def init_db() -> None:
             for col_name, col_def in [
                 ("bheli_5kg", "INTEGER NOT NULL DEFAULT 0"),
                 ("bheli_10kg", "INTEGER NOT NULL DEFAULT 0"),
+                ("bheli_12kg", "INTEGER NOT NULL DEFAULT 0"),
                 ("bheli_20kg", "INTEGER NOT NULL DEFAULT 0"),
                 ("total_kg", "REAL NOT NULL DEFAULT 0"),
                 ("sold_5kg", "INTEGER NOT NULL DEFAULT 0"),
                 ("sold_10kg", "INTEGER NOT NULL DEFAULT 0"),
+                ("sold_12kg", "INTEGER NOT NULL DEFAULT 0"),
                 ("sold_20kg", "INTEGER NOT NULL DEFAULT 0"),
                 ("quality", "TEXT NOT NULL DEFAULT 'Desi'"),
             ]:
@@ -1226,10 +1236,31 @@ def get_ongoing_rate(db: DBConn) -> float:
         return 350.0
 
 
-def calculate_trolley_metrics(gross: float, tare: float, rate: float) -> dict[str, float]:
-    """Compute difference, 1% cut, net weight, and total payable amount."""
+def _parse_manual_cut(data: dict[str, Any]) -> tuple[float | None, str | None]:
+    """Parse optional manual weight deduction (in Qtl) from trolley payload."""
+    raw_cut = data.get("cut_weight")
+    if raw_cut in (None, ""):
+        raw_cut = data.get("cut_1pct")
+    if raw_cut in (None, ""):
+        return None, None
+    try:
+        val = float(raw_cut)
+    except (TypeError, ValueError):
+        return None, "Invalid deduction weight"
+    if val < 0:
+        return None, "Deduction weight cannot be negative"
+    return val, None
+
+
+def calculate_trolley_metrics(
+    gross: float, tare: float, rate: float, manual_cut: float | None = None
+) -> dict[str, float]:
+    """Compute difference, deduction (manual or 1% default), net weight, and total payable amount."""
     diff = round(gross - tare, 3)
-    cut = round(diff * 0.01, 3)
+    if manual_cut is not None:
+        cut = round(max(0.0, min(diff, manual_cut)), 3)
+    else:
+        cut = round(diff * 0.01, 3)
     net = round(diff - cut, 3)
     total_amount = round(net * rate, 2)
     return {
@@ -1278,8 +1309,8 @@ def api_bhatti_dashboard():
     ).fetchall()
 
     prod_sql = """
-        SELECT id, prod_date, quality, bheli_5kg, bheli_10kg, bheli_20kg, total_kg,
-               gud_produced_qtl, sold_5kg, sold_10kg, sold_20kg, gud_sold_qtl,
+        SELECT id, prod_date, quality, bheli_5kg, bheli_10kg, bheli_12kg, bheli_20kg, total_kg,
+               gud_produced_qtl, sold_5kg, sold_10kg, sold_12kg, sold_20kg, gud_sold_qtl,
                sale_rate, total_sale_amount, note
         FROM gud_production
         WHERE 1=1
@@ -1371,13 +1402,16 @@ def api_bhatti_dashboard():
     total_gud_sales = 0.0
     total_bheli_5 = 0
     total_bheli_10 = 0
+    total_bheli_12 = 0
     total_bheli_20 = 0
     total_sold_5 = 0
     total_sold_10 = 0
+    total_sold_12 = 0
     total_sold_20 = 0
     today_iso = date.today().isoformat()
     today_b5 = 0
     today_b10 = 0
+    today_b12 = 0
     today_b20 = 0
     today_kg = 0.0
 
@@ -1390,9 +1424,11 @@ def api_bhatti_dashboard():
     for pr in prod_rows:
         b5 = int(pr["bheli_5kg"] or 0)
         b10 = int(pr["bheli_10kg"] or 0)
+        b12 = int(pr["bheli_12kg"] or 0)
         b20 = int(pr["bheli_20kg"] or 0)
         s5 = int(pr["sold_5kg"] or 0)
         s10 = int(pr["sold_10kg"] or 0)
+        s12 = int(pr["sold_12kg"] or 0)
         s20 = int(pr["sold_20kg"] or 0)
         row_kg = float(pr["total_kg"] or (float(pr["gud_produced_qtl"]) * 100.0))
 
@@ -1401,14 +1437,17 @@ def api_bhatti_dashboard():
         total_gud_sales += float(pr["total_sale_amount"])
         total_bheli_5 += b5
         total_bheli_10 += b10
+        total_bheli_12 += b12
         total_bheli_20 += b20
         total_sold_5 += s5
         total_sold_10 += s10
+        total_sold_12 += s12
         total_sold_20 += s20
 
         if pr["prod_date"] == today_iso:
             today_b5 += b5
             today_b10 += b10
+            today_b12 += b12
             today_b20 += b20
             today_kg += row_kg
 
@@ -1419,11 +1458,13 @@ def api_bhatti_dashboard():
                 "quality": pr["quality"] or "Desi",
                 "bheli_5kg": b5,
                 "bheli_10kg": b10,
+                "bheli_12kg": b12,
                 "bheli_20kg": b20,
                 "total_kg": round(row_kg, 2),
                 "gud_produced_qtl": pr["gud_produced_qtl"],
                 "sold_5kg": s5,
                 "sold_10kg": s10,
+                "sold_12kg": s12,
                 "sold_20kg": s20,
                 "gud_sold_qtl": pr["gud_sold_qtl"],
                 "sale_rate": pr["sale_rate"],
@@ -1458,13 +1499,16 @@ def api_bhatti_dashboard():
                 "estimated_profit": round(total_gud_sales - total_payable, 2),
                 "total_bheli_5kg": total_bheli_5,
                 "total_bheli_10kg": total_bheli_10,
+                "total_bheli_12kg": total_bheli_12,
                 "total_bheli_20kg": total_bheli_20,
                 "stock_bheli_5kg": total_bheli_5 - total_sold_5,
                 "stock_bheli_10kg": total_bheli_10 - total_sold_10,
+                "stock_bheli_12kg": total_bheli_12 - total_sold_12,
                 "stock_bheli_20kg": total_bheli_20 - total_sold_20,
                 "today_date": today_iso,
                 "today_bheli_5kg": today_b5,
                 "today_bheli_10kg": today_b10,
+                "today_bheli_12kg": today_b12,
                 "today_bheli_20kg": today_b20,
                 "today_total_kg": round(today_kg, 2),
                 "today_total_qtl": today_qtl,
@@ -1564,7 +1608,10 @@ def api_add_trolley():
     if tare < 0 or gross < tare:
         return jsonify({"error": "Empty weight cannot be negative or greater than full weight"}), 400
 
-    m = calculate_trolley_metrics(gross, tare, rate)
+    manual_cut, cut_err = _parse_manual_cut(data)
+    if cut_err:
+        return jsonify({"error": cut_err}), 400
+    m = calculate_trolley_metrics(gross, tare, rate, manual_cut=manual_cut)
     tid = db.insert_id(
         """
         INSERT INTO trolleys (
@@ -1625,7 +1672,10 @@ def api_complete_trolley_tare(trolley_id: int):
     if rate < 0:
         return jsonify({"error": "Rate cannot be negative"}), 400
 
-    m = calculate_trolley_metrics(gross, tare, rate)
+    manual_cut, cut_err = _parse_manual_cut(data)
+    if cut_err:
+        return jsonify({"error": cut_err}), 400
+    m = calculate_trolley_metrics(gross, tare, rate, manual_cut=manual_cut)
     db.execute(
         """
         UPDATE trolleys
@@ -1721,9 +1771,11 @@ def api_add_gud_production():
     try:
         b5 = int(data.get("bheli_5kg") or 0)
         b10 = int(data.get("bheli_10kg") or 0)
+        b12 = int(data.get("bheli_12kg") or 0)
         b20 = int(data.get("bheli_20kg") or 0)
         s5 = int(data.get("sold_5kg") or 0)
         s10 = int(data.get("sold_10kg") or 0)
+        s12 = int(data.get("sold_12kg") or 0)
         s20 = int(data.get("sold_20kg") or 0)
         manual_sold_qtl = float(data.get("gud_sold_qtl") or 0)
         sale_rate = float(data.get("sale_rate") or 0)
@@ -1731,10 +1783,10 @@ def api_add_gud_production():
     except (TypeError, ValueError):
         return jsonify({"error": "Invalid bheli count, quantity, or sale rate"}), 400
 
-    if min(b5, b10, b20, s5, s10, s20, manual_sold_qtl, sale_rate, manual_qtl) < 0:
+    if min(b5, b10, b12, b20, s5, s10, s12, s20, manual_sold_qtl, sale_rate, manual_qtl) < 0:
         return jsonify({"error": "Values cannot be negative"}), 400
 
-    bheli_kg = (b5 * 5) + (b10 * 10) + (b20 * 20)
+    bheli_kg = (b5 * 5) + (b10 * 10) + (b12 * 12) + (b20 * 20)
     if bheli_kg > 0:
         total_kg = float(bheli_kg)
         produced = round(total_kg / 100.0, 3)
@@ -1742,25 +1794,25 @@ def api_add_gud_production():
         produced = round(manual_qtl, 3)
         total_kg = round(produced * 100.0, 2)
 
-    sold_bheli_kg = (s5 * 5) + (s10 * 10) + (s20 * 20)
+    sold_bheli_kg = (s5 * 5) + (s10 * 10) + (s12 * 12) + (s20 * 20)
     sold = round(sold_bheli_kg / 100.0, 3) if sold_bheli_kg > 0 else round(manual_sold_qtl, 3)
 
     if produced == 0 and sold == 0:
-        return jsonify({"error": "Enter 5/10/20 kg bheli counts made or sold"}), 400
+        return jsonify({"error": "Enter 5/10/12/20 kg bheli counts made or sold"}), 400
 
     total_sale = round(sold * sale_rate, 2)
     db = get_db()
     gid = db.insert_id(
         """
         INSERT INTO gud_production (
-            prod_date, quality, bheli_5kg, bheli_10kg, bheli_20kg, total_kg,
-            gud_produced_qtl, sold_5kg, sold_10kg, sold_20kg, gud_sold_qtl,
+            prod_date, quality, bheli_5kg, bheli_10kg, bheli_12kg, bheli_20kg, total_kg,
+            gud_produced_qtl, sold_5kg, sold_10kg, sold_12kg, sold_20kg, gud_sold_qtl,
             sale_rate, total_sale_amount, note
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            prod_date, quality, b5, b10, b20, total_kg,
-            produced, s5, s10, s20, sold,
+            prod_date, quality, b5, b10, b12, b20, total_kg,
+            produced, s5, s10, s12, s20, sold,
             sale_rate, total_sale, note,
         ),
     )
